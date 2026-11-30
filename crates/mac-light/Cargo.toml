@@ -1,0 +1,12 @@
+[package]
+name = "mac-light"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Small on-demand macOS diagnostics and static wallpaper toolkit"
+
+[dependencies]
+mac-light-components = { path = "../mac-components", version = "0.1.0" }
+mac-light-wallpaper = { path = "../wallpaper-kit", version = "0.1.0" }
+serde_json.workspace = true

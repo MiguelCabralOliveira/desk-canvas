@@ -1,0 +1,10 @@
+[package]
+name = "mac-light-components"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "On-demand macOS process diagnostics and narrowly scoped wallpaper recovery"
+
+[dependencies]
+serde.workspace = true

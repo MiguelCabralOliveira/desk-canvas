@@ -1,0 +1,5 @@
+/target/
+.DS_Store
+*.local.json
+*.local.plist
+/wallpapers/generated/
