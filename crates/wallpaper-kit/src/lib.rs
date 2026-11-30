@@ -1,6 +1,6 @@
-//! Static wallpapers rendered on demand, a local catalog, and macOS AppKit integration.
+//! The user's existing artwork, a local catalog, and native macOS AppKit integration.
 //! No animation loop, browser runtime, network access, or resident background process.
-pub mod catalog;
+pub mod collection;
 pub mod store;
 
 use mac_light_components::Result;

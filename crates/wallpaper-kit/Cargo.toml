@@ -4,14 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Static wallpaper catalog, bounded-memory PNG renderer and macOS AppKit adapter"
+description = "Local artwork catalog and native macOS wallpaper library"
 
 [dependencies]
 mac-light-components = { path = "../mac-components", version = "0.1.0" }
 serde.workspace = true
 serde_json.workspace = true
 plist = "1"
-png = "0.17"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSScreen", "NSWorkspace", "NSGraphics"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSString", "NSValue", "NSURL", "NSError", "NSEnumerator"] }

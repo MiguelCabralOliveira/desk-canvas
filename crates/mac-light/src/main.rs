@@ -11,9 +11,9 @@ const HELP: &str = "mac-light: on-demand macOS diagnostics and static wallpapers
   mac-light native-footprint           Native top MEM/CMPRS counters, two samples
   mac-light wallpaper current          Current wallpaper paths per connected screen
   mac-light wallpaper list DIR         List local static images without decoding them
-  mac-light wallpaper catalog          Original procedural wallpaper designs
-  mac-light wallpaper render ID FILE [WIDTH HEIGHT]
-                                      Stream a catalog design to PNG (default 2560x1440)
+  mac-light wallpaper catalog [DIR]    List your local artwork (default ~/Pictures/Paintings)
+  mac-light wallpaper choose N [DIR]   Apply artwork number N from the catalog
+  mac-light wallpaper next [DIR]       Apply the next artwork, then exit
   mac-light wallpaper set FILE          Apply static image to connected screens; save backup
   mac-light wallpaper restore           Restore the last saved images on matching screens
   mac-light wallpaper audit             Read-only inspection of desktop wallpaper records
@@ -49,6 +49,28 @@ fn save_backup(images: &[wallpaper::DesktopImage]) -> Result<()> {
     file.write_all(&serde_json::to_vec_pretty(images)?)?;
     file.sync_all()?;
     fs::rename(temp, path)?;
+    Ok(())
+}
+
+fn collection_directory(argument: Option<&String>) -> Result<PathBuf> {
+    if let Some(path) = argument {
+        return Ok(PathBuf::from(path));
+    }
+    Ok(home()?.join("Pictures/Paintings"))
+}
+
+fn apply_with_backup(path: &Path) -> Result<()> {
+    let path = wallpaper::validate_image(path)?;
+    let images = wallpaper::current()?;
+    if images.is_empty() || images.iter().any(|s| s.path.is_empty()) {
+        return Err(io::Error::other("Cannot save a complete backup of current wallpapers").into());
+    }
+    save_backup(&images)?;
+    println!(
+        "Applied to {} screen(s); backup: {}",
+        wallpaper::set(&path, None)?,
+        backup_path()?.display()
+    );
     Ok(())
 }
 
@@ -120,11 +142,39 @@ fn execute(args: &[String]) -> Result<()> {
             let action = args.get(1).map(String::as_str).unwrap_or("help");
             match action {
                 "catalog" => {
-                    require_len(args, 2)?;
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(wallpaper::catalog::CATALOG)?
-                    );
+                    if args.len() > 3 {
+                        return Err(io::Error::other("Use wallpaper catalog [DIR]").into());
+                    }
+                    let directory = collection_directory(args.get(2))?;
+                    let artworks = wallpaper::collection::scan(&directory)?;
+                    println!("{}", serde_json::to_string_pretty(&artworks)?);
+                }
+                "choose" => {
+                    if args.len() != 3 && args.len() != 4 {
+                        return Err(io::Error::other("Use wallpaper choose NUMBER [DIR]").into());
+                    }
+                    let number: usize = args[2].parse()?;
+                    let artworks =
+                        wallpaper::collection::scan(&collection_directory(args.get(3))?)?;
+                    let artwork = number
+                        .checked_sub(1)
+                        .and_then(|n| artworks.get(n))
+                        .ok_or_else(|| io::Error::other("Artwork number is outside the catalog"))?;
+                    apply_with_backup(&artwork.path)?;
+                }
+                "next" => {
+                    if args.len() > 3 {
+                        return Err(io::Error::other("Use wallpaper next [DIR]").into());
+                    }
+                    let artworks =
+                        wallpaper::collection::scan(&collection_directory(args.get(2))?)?;
+                    let desktops = wallpaper::current()?;
+                    let current = desktops
+                        .first()
+                        .ok_or_else(|| io::Error::other("No connected screen"))?;
+                    let artwork = wallpaper::collection::next(&artworks, Path::new(&current.path))
+                        .ok_or_else(|| io::Error::other("Artwork collection is empty"))?;
+                    apply_with_backup(&artwork.path)?;
                 }
                 "current" => {
                     require_len(args, 2)?;
@@ -136,37 +186,9 @@ fn execute(args: &[String]) -> Result<()> {
                         println!("{}", path.display());
                     }
                 }
-                "render" => {
-                    if args.len() != 4 && args.len() != 6 {
-                        return Err(io::Error::other(
-                            "Use wallpaper render ID FILE [WIDTH HEIGHT]",
-                        )
-                        .into());
-                    }
-                    let (w, h) = if args.len() == 6 {
-                        (args[4].parse()?, args[5].parse()?)
-                    } else {
-                        (2560, 1440)
-                    };
-                    wallpaper::catalog::render(&args[2], w, h, Path::new(&args[3]))?;
-                    println!("Rendered {}x{} {}", w, h, args[3]);
-                }
                 "set" => {
                     require_len(args, 3)?;
-                    let path = wallpaper::validate_image(Path::new(&args[2]))?;
-                    let images = wallpaper::current()?;
-                    if images.is_empty() || images.iter().any(|s| s.path.is_empty()) {
-                        return Err(io::Error::other(
-                            "Cannot save a complete backup of current wallpapers",
-                        )
-                        .into());
-                    }
-                    save_backup(&images)?;
-                    println!(
-                        "Applied to {} screen(s); backup: {}",
-                        wallpaper::set(&path, None)?,
-                        backup_path()?.display()
-                    );
+                    apply_with_backup(Path::new(&args[2]))?;
                 }
                 "restore" => {
                     require_len(args, 2)?;

@@ -17,16 +17,17 @@ fn help_exits_without_a_background_process() {
 }
 
 #[test]
-fn catalog_contains_the_three_distributable_designs() {
-    let output = cli(&["wallpaper", "catalog"]);
+fn catalog_reads_the_requested_artwork_folder() {
+    let folder = std::env::temp_dir().join(format!("mac-light-cli-art-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("My_Artwork.jpg"), b"synthetic fixture").unwrap();
+    let output = cli(&["wallpaper", "catalog", folder.to_str().unwrap()]);
     assert!(output.status.success());
-    let designs: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(designs.as_array().unwrap().len(), 3);
-    assert!(designs
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|d| d["license"] == "MIT"));
+    let entries: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(entries.as_array().unwrap().len(), 1);
+    assert_eq!(entries[0]["title"], "My Artwork");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
@@ -35,15 +36,13 @@ fn invalid_restart_flag_never_signals_processes() {
 }
 
 #[test]
-fn invalid_render_dimensions_return_nonzero() {
-    assert!(!cli(&[
-        "wallpaper",
-        "render",
-        "atlantic",
-        "unused.png",
-        "100000",
-        "1"
-    ])
-    .status
-    .success());
+fn zero_artwork_number_does_not_apply_a_wallpaper() {
+    let folder = std::env::temp_dir().join(format!("mac-light-cli-empty-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let output = cli(&["wallpaper", "choose", "0", folder.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("outside the catalog"));
+    std::fs::remove_dir_all(folder).unwrap();
 }
