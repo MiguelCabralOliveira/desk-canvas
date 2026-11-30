@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Rotate the existing static images in a local folder and update the Desk card."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
+
+
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff"}
+
+
+def write(path, content):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+        temporary = Path(tmp.name)
+        try:
+            tmp.write(content)
+            tmp.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def load_json(path, fallback):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return fallback
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--next", action="store_true")
+    actions.add_argument("--prev", action="store_true")
+    actions.add_argument("--pause", action="store_true")
+    actions.add_argument("--show", metavar="FILENAME")
+    args = parser.parse_args()
+    state = Path(os.environ["DESK_STATE_DIR"])
+    library = Path(os.environ.get("DESK_PAINTINGS_DIR", "~/Pictures/Paintings")).expanduser()
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "paintings.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        update(args, state, library)
+
+
+def update(args, state, library):
+    current_path = state / "painting.json"
+    paused = state / "painting-paused"
+    current = load_json(current_path, {})
+    if args.pause:
+        if paused.exists():
+            paused.unlink()
+        else:
+            paused.touch()
+        if current:
+            current.update(paused=paused.exists(), since=int(time.time()))
+            write(current_path, json.dumps(current))
+        return
+
+    try:
+        paintings = sorted(
+            (path for path in library.iterdir()
+             if not path.is_symlink() and path.is_file() and path.suffix.lower() in EXTENSIONS),
+            key=lambda path: (path.name.casefold(), path.name),
+        )
+    except OSError:
+        paintings = []
+    if not paintings:
+        if not current:
+            current_path.touch()
+        return
+
+    names = [path.name for path in paintings]
+    if args.show:
+        if args.show not in names:
+            raise SystemExit(f"Unknown painting: {args.show}")
+        index = names.index(args.show)
+    elif current.get("file") in names:
+        direction = -1 if args.prev else 1
+        index = (names.index(current["file"]) + direction) % len(paintings)
+    else:
+        index = len(paintings) - 1 if args.prev else 0
+
+    path = paintings[index]
+    notes = load_json(state / "paintings-notes.json", {})
+    note = notes.get(path.name, {}) if isinstance(notes, dict) else {}
+    if not isinstance(note, dict):
+        note = {}
+    note.setdefault("title", path.stem.replace("_", " "))
+    note.update(file=path.name, paused=paused.exists(), since=int(time.time()))
+    write(state / "painting-current", str(path.resolve()))
+    write(current_path, json.dumps(note))
+
+
+if __name__ == "__main__":
+    main()

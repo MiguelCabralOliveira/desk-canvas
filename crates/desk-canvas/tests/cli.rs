@@ -1,7 +1,7 @@
 use std::process::Command;
 
 fn cli(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_mac-light"))
+    Command::new(env!("CARGO_BIN_EXE_desk-canvas"))
         .args(args)
         .output()
         .unwrap()
@@ -18,7 +18,7 @@ fn help_exits_without_a_background_process() {
 
 #[test]
 fn catalog_reads_the_requested_artwork_folder() {
-    let folder = std::env::temp_dir().join(format!("mac-light-cli-art-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("desk-canvas-cli-art-{}", std::process::id()));
     std::fs::create_dir(&folder).unwrap();
     std::fs::write(folder.join("My_Artwork.jpg"), b"synthetic fixture").unwrap();
     let output = cli(&["wallpaper", "catalog", folder.to_str().unwrap()]);
@@ -37,7 +37,7 @@ fn invalid_restart_flag_never_signals_processes() {
 
 #[test]
 fn zero_artwork_number_does_not_apply_a_wallpaper() {
-    let folder = std::env::temp_dir().join(format!("mac-light-cli-empty-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("desk-canvas-cli-empty-{}", std::process::id()));
     std::fs::create_dir(&folder).unwrap();
     let output = cli(&["wallpaper", "choose", "0", folder.to_str().unwrap()]);
     assert!(!output.status.success());

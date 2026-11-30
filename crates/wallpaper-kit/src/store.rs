@@ -1,6 +1,6 @@
 //! Read-only inspection of Apple's undocumented wallpaper store.
 //! Unreferenced records are candidates, not proof of a leak. Never edit this store.
-use mac_light_components::{run, Result};
+use desk_canvas_components::{run, Result};
 use plist::Value;
 use serde::Serialize;
 use std::{collections::BTreeSet, io::Cursor, path::Path};

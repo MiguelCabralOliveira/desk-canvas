@@ -1,0 +1,27 @@
+#!/bin/zsh
+# Aggregates desktop widget data. Each source is cached and refreshed in the
+# background when older than its TTL, so the widget can poll cheaply.
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+C=$DESK_STATE_DIR
+mkdir -p "$C"
+typeset -A TTL=(weather 1800 agenda 300 spradley 600 github 900 ai 300 sys 8)
+now=$(date +%s)
+for name ttl in ${(kv)TTL}; do
+  f=$C/$name.json
+  age=$(( now - $(stat -f %m $f 2>/dev/null || echo 0) ))
+  # a lock older than 5 min was left by a killed run (sleep, reboot)
+  find $C/$name.lock -maxdepth 0 -mmin +5 -exec rmdir {} + 2>/dev/null
+  if (( age > ttl )) && mkdir $C/$name.lock 2>/dev/null; then
+    ( desk-$name > $f.tmp 2>/dev/null && [[ -s $f.tmp ]] && mv $f.tmp $f; rmdir $C/$name.lock ) &!
+  fi
+done
+# Wallpaper: next painting every ROTATE s, unless paused or the label is open (hold file < 30 min old).
+ROTATE=600
+p=$C/painting.json
+if [[ ! -e $C/painting-paused && -z $(find $C/painting-hold -mmin -30 2>/dev/null) ]] &&
+   (( now - $(stat -f %m $p 2>/dev/null || echo 0) > ROTATE )); then
+  desk-paintings --next >/dev/null 2>&1
+fi
+j() { [[ -s $C/$1.json ]] && cat $C/$1.json || echo null }
+song=$(desk-spotify | jq -Rs 'rtrimstr("\n")')
+echo "{\"weather\":$(j weather),\"agenda\":$(j agenda),\"spradley\":$(j spradley),\"github\":$(j github),\"ai\":$(j ai),\"sys\":$(j sys),\"spotify\":$song,\"focus\":$(desk-focus),\"painting\":$(j painting),\"paintingEvery\":$ROTATE}"

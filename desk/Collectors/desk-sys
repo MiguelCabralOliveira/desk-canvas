@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# System status for the desktop widget: CPU, memory, disk, battery and the heaviest apps.
+import json, re, subprocess, os, collections
+
+def sh(*a):
+    return subprocess.run(a, capture_output=True, text=True).stdout
+
+top = sh("/usr/bin/top", "-l", "2", "-s", "1", "-n", "0")
+second = top[top.rfind("Processes:"):]
+m = re.search(r"CPU usage: ([\d.]+)% user, ([\d.]+)% sys", second)
+cpu = round(float(m[1]) + float(m[2])) if m else None
+
+def gb(s):
+    n, u = float(s[:-1]), s[-1]
+    return n / 1024 if u == "M" else n if u == "G" else n / 1024 / 1024
+m = re.search(r"PhysMem: (\S+) used .*?(\S+) unused", second)
+total = int(sh("/usr/sbin/sysctl", "-n", "hw.memsize")) / 2**30
+mem_used = round(gb(m[1]), 1) if m else None
+pressure = sh("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level").strip()
+
+st = os.statvfs("/System/Volumes/Data")
+disk_total = st.f_blocks * st.f_frsize / 1e9
+disk_free = st.f_bavail * st.f_frsize / 1e9
+
+batt = sh("/usr/bin/pmset", "-g", "batt")
+bm = re.search(r"(\d+)%; ([^;]+);\s*([\d:]+)?", batt)
+battery = {"pct": int(bm[1]), "state": bm[2].strip(), "remaining": bm[3]} if bm else None
+
+FRIENDLY = {"mds": "Spotlight", "mds_stores": "Spotlight", "mdworker_shared": "Spotlight", "mdworker": "Spotlight",
+            "kernel_task": "System (kernel)", "dasd": "Background tasks (dasd)", "WindowServer": "WindowServer",
+            "node-arm64": "Übersicht", "com.apple.WebKit.WebContent": "WebKit"}
+# Group processes by owning app so browser helpers etc. count as one program.
+apps = collections.defaultdict(lambda: [0.0, 0])
+for line in sh("/bin/ps", "-axo", "%cpu=,rss=,comm=").splitlines():
+    parts = line.split(None, 2)
+    if len(parts) < 3: continue
+    c, rss, comm = float(parts[0]), int(parts[1]), parts[2]
+    am = re.search(r"/([^/]+)\.app/", comm)
+    name = am[1] if am else os.path.basename(comm)
+    name = re.sub(r" (Helper|Web Content|Networking).*$", "", name)
+    name = FRIENDLY.get(name, name)
+    apps[name][0] += c; apps[name][1] += rss
+top_apps = sorted(apps.items(), key=lambda kv: kv[1][0], reverse=True)[:4]
+
+print(json.dumps({
+    "cpu": cpu, "cores": os.cpu_count(),
+    "load": round(os.getloadavg()[0], 1),
+    "mem": {"used": mem_used, "total": round(total), "pressure": {"1": "normal", "2": "warning", "4": "critical"}.get(pressure, "normal")},
+    "disk": {"free": round(disk_free), "total": round(disk_total)},
+    "battery": battery,
+    "apps": [{"name": n, "cpu": round(v[0]), "mem": round(v[1] / 1024)} for n, v in top_apps],
+}))

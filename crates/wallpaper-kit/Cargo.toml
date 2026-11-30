@@ -1,5 +1,5 @@
 [package]
-name = "mac-light-wallpaper"
+name = "desk-canvas-wallpaper"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ repository.workspace = true
 description = "Local artwork catalog and native macOS wallpaper library"
 
 [dependencies]
-mac-light-components = { path = "../mac-components", version = "0.1.0" }
+desk-canvas-components = { path = "../mac-components", version = "0.1.0" }
 serde.workspace = true
 serde_json.workspace = true
 plist = "1"

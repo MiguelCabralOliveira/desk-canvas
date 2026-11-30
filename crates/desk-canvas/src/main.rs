@@ -1,23 +1,23 @@
-use mac_light_components::{run, Result};
-use mac_light_wallpaper as wallpaper;
+use desk_canvas_components::{run, Result};
+use desk_canvas_wallpaper as wallpaper;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
 };
 
-const HELP: &str = "mac-light: on-demand macOS diagnostics and static wallpapers
+const HELP: &str = "desk-canvas: on-demand macOS diagnostics and static wallpapers
 
-  mac-light status [--json]            Top processes by resident memory (RSS)
-  mac-light native-footprint           Native top MEM/CMPRS counters, two samples
-  mac-light wallpaper current          Current wallpaper paths per connected screen
-  mac-light wallpaper list DIR         List local static images without decoding them
-  mac-light wallpaper catalog [DIR]    List your local artwork (default ~/Pictures/Paintings)
-  mac-light wallpaper choose N [DIR]   Apply artwork number N from the catalog
-  mac-light wallpaper next [DIR]       Apply the next artwork, then exit
-  mac-light wallpaper set FILE          Apply static image to connected screens; save backup
-  mac-light wallpaper restore           Restore the last saved images on matching screens
-  mac-light wallpaper audit             Read-only inspection of desktop wallpaper records
-  mac-light wallpaper restart [--apply] Preview, or SIGTERM only the image extension
+  desk-canvas status [--json]            Top processes by resident memory (RSS)
+  desk-canvas native-footprint           Native top MEM/CMPRS counters, two samples
+  desk-canvas wallpaper current          Current wallpaper paths per connected screen
+  desk-canvas wallpaper list DIR         List local static images without decoding them
+  desk-canvas wallpaper catalog [DIR]    List your local artwork (default ~/Pictures/Paintings)
+  desk-canvas wallpaper choose N [DIR]   Apply artwork number N from the catalog
+  desk-canvas wallpaper next [DIR]       Apply the next artwork, then exit
+  desk-canvas wallpaper set FILE          Apply static image to connected screens; save backup
+  desk-canvas wallpaper restore           Restore the last saved images on matching screens
+  desk-canvas wallpaper audit             Read-only inspection of desktop wallpaper records
+  desk-canvas wallpaper restart [--apply] Preview, or SIGTERM only the image extension
 
 No background service. No telemetry. No automatic cache deletion or process killing.
 set/restore affect connected screens, not every Mission Control Space.
@@ -30,7 +30,16 @@ fn home() -> Result<PathBuf> {
 }
 
 fn backup_path() -> Result<PathBuf> {
-    Ok(home()?.join("Library/Application Support/mac-light/previous-wallpapers.json"))
+    Ok(home()?.join("Library/Application Support/desk-canvas/previous-wallpapers.json"))
+}
+
+fn read_backup() -> Result<Vec<u8>> {
+    match fs::read(backup_path()?) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(fs::read(
+            home()?.join("Library/Application Support/mac-light/previous-wallpapers.json"),
+        )?),
+        result => Ok(result?),
+    }
 }
 
 fn save_backup(images: &[wallpaper::DesktopImage]) -> Result<()> {
@@ -76,7 +85,7 @@ fn apply_with_backup(path: &Path) -> Result<()> {
 
 fn require_len(args: &[String], expected: usize) -> Result<()> {
     if args.len() != expected {
-        return Err(io::Error::other("Unexpected arguments; run mac-light help").into());
+        return Err(io::Error::other("Unexpected arguments; run desk-canvas help").into());
     }
     Ok(())
 }
@@ -88,12 +97,12 @@ fn execute(args: &[String]) -> Result<()> {
     };
     match command {
         "help" | "--help" | "-h" => println!("{HELP}"),
-        "--version" => println!("mac-light {}", env!("CARGO_PKG_VERSION")),
+        "--version" => println!("desk-canvas {}", env!("CARGO_PKG_VERSION")),
         "status" => {
             if args.len() > 2 || (args.len() == 2 && args[1] != "--json") {
                 return Err(io::Error::other("Use status [--json]").into());
             }
-            let snapshot = mac_light_components::snapshot()?;
+            let snapshot = desk_canvas_components::snapshot()?;
             if args.get(1).is_some() {
                 println!("{}", serde_json::to_string_pretty(&snapshot)?)
             } else {
@@ -193,7 +202,7 @@ fn execute(args: &[String]) -> Result<()> {
                 "restore" => {
                     require_len(args, 2)?;
                     let images: Vec<wallpaper::DesktopImage> =
-                        serde_json::from_slice(&fs::read(backup_path()?)?)?;
+                        serde_json::from_slice(&read_backup()?)?;
                     let connected = wallpaper::current()?;
                     let mut count = 0;
                     for image in images {
@@ -214,14 +223,14 @@ fn execute(args: &[String]) -> Result<()> {
                     if args.len() == 3 && args[2] == "--apply" {
                         println!(
                             "Signalled image extension PIDs: {:?}",
-                            mac_light_components::restart_wallpaper_extension()?
+                            desk_canvas_components::restart_wallpaper_extension()?
                         );
                     } else {
                         require_len(args, 2)?;
-                        let processes = mac_light_components::processes()?;
+                        let processes = desk_canvas_components::processes()?;
                         let ids: Vec<_> = processes
                             .iter()
-                            .filter(|p| p.executable == mac_light_components::WALLPAPER_EXTENSION)
+                            .filter(|p| p.executable == desk_canvas_components::WALLPAPER_EXTENSION)
                             .map(|p| p.pid)
                             .collect();
                         println!("Image extension PIDs: {ids:?}\nPreview only. Add --apply to send SIGTERM.");
@@ -230,19 +239,19 @@ fn execute(args: &[String]) -> Result<()> {
                 "help" => println!("{HELP}"),
                 _ => {
                     return Err(
-                        io::Error::other("Unknown wallpaper command; run mac-light help").into(),
+                        io::Error::other("Unknown wallpaper command; run desk-canvas help").into(),
                     )
                 }
             }
         }
-        _ => return Err(io::Error::other("Unknown command; run mac-light help").into()),
+        _ => return Err(io::Error::other("Unknown command; run desk-canvas help").into()),
     }
     Ok(())
 }
 
 fn main() {
     if let Err(error) = execute(&env::args().skip(1).collect::<Vec<_>>()) {
-        eprintln!("mac-light: {error}");
+        eprintln!("desk-canvas: {error}");
         std::process::exit(1);
     }
 }

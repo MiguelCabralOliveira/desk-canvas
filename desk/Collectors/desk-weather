@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# Current conditions and a short forecast for a configured location.
+import json, os, urllib.parse, urllib.request, datetime as dt
+
+latitude = os.environ.get("DESK_WEATHER_LATITUDE")
+longitude = os.environ.get("DESK_WEATHER_LONGITUDE")
+if not latitude or not longitude:
+    print('{"error":"location not configured"}')
+    raise SystemExit
+location = urllib.parse.urlencode({"latitude": latitude, "longitude": longitude, "timezone": "auto"})
+URL = (f"https://api.open-meteo.com/v1/forecast?{location}"
+       "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
+       "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation"
+       "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=7")
+try:
+    d = json.load(urllib.request.urlopen(URL, timeout=20))
+except Exception:
+    print('{"error":"weather"}'); raise SystemExit
+
+def kind(c):
+    if c in (0, 1): return "clear"
+    if c == 2: return "partly"
+    if c in (3, 45, 48): return "cloudy"
+    if c in (71, 73, 75, 77, 85, 86): return "snow"
+    if c >= 95: return "storm"
+    return "rain"
+WORD = {"clear": "clear", "partly": "partly cloudy", "cloudy": "cloudy", "rain": "rain", "snow": "snow", "storm": "storms"}
+
+now = dt.datetime.fromisoformat(d["current"]["time"])
+h = d["hourly"]; times = [dt.datetime.fromisoformat(t) for t in h["time"]]
+wet = [t for t, p, mm in zip(times, h["precipitation_probability"], h["precipitation"]) if now <= t < dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time()) and (p or 0) >= 50 and (mm or 0) >= 0.2]
+parts = []
+if wet:
+    # first contiguous rainy stretch before midnight
+    end = wet[0]
+    for t in wet[1:]:
+        if t - end > dt.timedelta(hours=1): break
+        end = t
+    start = "now" if wet[0] <= now + dt.timedelta(hours=1) else wet[0].strftime("%H")
+    parts.append(f"Rain {start}–{(end + dt.timedelta(hours=1)).strftime('%H')}")
+else:
+    parts.append("Dry today")
+dl = d["daily"]
+if len(dl["time"]) > 1:
+    tk = kind(dl["weather_code"][1])
+    parts.append(f"{'dry' if tk in ('clear','partly','cloudy') and dl['precipitation_probability_max'][1] < 40 else 'rain'} tomorrow, {round(dl['temperature_2m_max'][1])}°")
+days = [{"day": dt.date.fromisoformat(dl["time"][i]).strftime("%a"), "kind": kind(dl["weather_code"][i]),
+         "max": round(dl["temperature_2m_max"][i]), "min": round(dl["temperature_2m_min"][i]),
+         "rain": dl["precipitation_probability_max"][i]} for i in range(1, 6)]
+cur = d["current"]
+dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+hourly = [{"h": t.strftime("%H"), "kind": kind(c), "temp": round(tp), "rain": p or 0}
+          for t, c, tp, p in zip(times, h["weather_code"], h["temperature_2m"], h["precipitation_probability"])
+          if now < t <= now + dt.timedelta(hours=12)][1::2]
+print(json.dumps({"temp": round(cur["temperature_2m"]), "feels": round(cur["apparent_temperature"]),
+                  "now": WORD[kind(cur["weather_code"])], "nowKind": kind(cur["weather_code"]),
+                  "wind": round(cur["wind_speed_10m"]), "windDir": dirs[round(cur["wind_direction_10m"] / 45) % 8],
+                  "hi": round(dl["temperature_2m_max"][0]), "lo": round(dl["temperature_2m_min"][0]),
+                  "rainToday": dl["precipitation_probability_max"][0],
+                  "sunrise": dl["sunrise"][0][-5:], "sunset": dl["sunset"][0][-5:],
+                  "outlook": ", ".join(parts) + ".", "hourly": hourly, "days": days}))

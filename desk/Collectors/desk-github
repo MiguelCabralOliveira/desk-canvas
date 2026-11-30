@@ -1,0 +1,24 @@
+#!/bin/zsh
+# GitHub: ~22 weeks of contributions, streak, this week, and the latest commits.
+ME=$(gh api user --jq .login 2>/dev/null)
+[[ -n $ME ]] || { print -r -- '{"error":"gh"}'; exit 0; }
+FROM=$(date -u -v-153d +%Y-%m-%dT00:00:00Z)
+TO=$(date -u -v+1d +%Y-%m-%dT23:59:59Z)
+CAL=$(gh api graphql -f from="$FROM" -f to="$TO" -f query='query($from: DateTime!, $to: DateTime!){ viewer { contributionsCollection(from: $from, to: $to) { contributionCalendar { weeks { contributionDays { contributionCount date } } } } } }' 2>/dev/null)
+# Latest commit per recently pushed repo (events no longer carry commit messages).
+REPOS=$(gh api "/users/$ME/events?per_page=50" --jq '[.[] | select(.type=="PushEvent") | .repo.name] | unique_by(.) | .[]' 2>/dev/null)
+COMMITS=$(for r in ${(f)REPOS}; do
+  gh api "repos/$r/commits?author=$ME&per_page=2" --jq ".[] | {repo: \"${r#*/}\", msg: (.commit.message | split(\"\n\")[0]), at: .commit.author.date}" 2>/dev/null
+done | jq -sc 'sort_by(.at) | reverse | .[0:3]')
+echo "$CAL" | jq -c --arg today "$(date +%Y-%m-%d)" --argjson commits "${COMMITS:-[]}" '
+  [.data.viewer.contributionsCollection.contributionCalendar.weeks[].contributionDays] as $w |
+  [$w[][]] as $days |
+  ([$days[] | select(.date <= $today)] | reverse) as $past |
+  {
+    weeks: [$w[] | [.[].contributionCount]],
+    today: ([$days[] | select(.date == $today) | .contributionCount] | add // 0),
+    week: ($past[0:7] | map(.contributionCount) | add),
+    streakCapped: (($past | map(.contributionCount > 0) | index(false)) == null),
+    streak: (($past | if .[0].contributionCount == 0 then .[1:] else . end) | (map(.contributionCount > 0) | index(false)) // length),
+    commits: $commits
+  }' || echo '{"error":"gh"}'

@@ -1,0 +1,4 @@
+#!/bin/zsh
+# Current Spotify track, empty when not playing.
+pgrep -x Spotify >/dev/null || exit 0
+osascript -e 'tell application "Spotify" to if player state is playing then return (artist of current track) & " — " & (name of current track)' 2>/dev/null

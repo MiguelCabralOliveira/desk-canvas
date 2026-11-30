@@ -1,6 +1,6 @@
 //! Catalog the user's existing artwork without decoding or copying image pixels.
 use crate::list_local;
-use mac_light_components::Result;
+use desk_canvas_components::Result;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -53,7 +53,8 @@ mod tests {
     use super::*;
     #[test]
     fn keeps_images_and_skips_links_and_other_files() {
-        let directory = std::env::temp_dir().join(format!("mac-light-art-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("desk-canvas-art-{}", std::process::id()));
         std::fs::create_dir(&directory).unwrap();
         std::fs::write(directory.join("A_Painting.jpg"), b"synthetic fixture").unwrap();
         std::fs::write(directory.join("B_Painting.PNG"), b"fixture").unwrap();

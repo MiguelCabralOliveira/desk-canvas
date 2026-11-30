@@ -21,6 +21,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
+name = "desk-canvas"
+version = "0.1.0"
+dependencies = [
+ "desk-canvas-components",
+ "desk-canvas-wallpaper",
+ "serde_json",
+]
+
+[[package]]
+name = "desk-canvas-components"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "desk-canvas-wallpaper"
+version = "0.1.0"
+dependencies = [
+ "desk-canvas-components",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "plist",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "dispatch2"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -57,35 +86,6 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
-
-[[package]]
-name = "mac-light"
-version = "0.1.0"
-dependencies = [
- "mac-light-components",
- "mac-light-wallpaper",
- "serde_json",
-]
-
-[[package]]
-name = "mac-light-components"
-version = "0.1.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "mac-light-wallpaper"
-version = "0.1.0"
-dependencies = [
- "mac-light-components",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "plist",
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "memchr"

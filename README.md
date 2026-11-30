@@ -1,19 +1,22 @@
-# mac-light
+# Desk Canvas
 
-Lightweight Rust tools to check macOS resource use and use your own artwork as wallpapers.
-Includes reusable diagnostics and wallpaper libraries. No background service.
+Native macOS widgets, a collection of 200 paintings, and a lightweight Rust CLI for wallpapers and diagnostics.
+
+Build and open the [desktop app](desk/) from a checkout:
 
 ```sh
-cargo install --git https://github.com/MiguelCabralOliveira/mac-light mac-light --locked
-
-mac-light status
-mac-light wallpaper catalog              # Your ~/Pictures/Paintings collection
-mac-light wallpaper choose 12            # Apply an artwork by its catalog number
-mac-light wallpaper next                 # Next artwork, then exit
-mac-light wallpaper restore              # Restore the previous wallpaper
+./desk/build.sh
+open 'desk/build/Desk Canvas.app'
 ```
 
-To use the 200 paintings bundled in this repo, run `mac-light wallpaper catalog ./paintings`
-from a checkout. Pass `./paintings` after `choose NUMBER` or `next` too.
+Install the CLI:
 
-`mac-light help` lists all commands. Source code: MIT license.
+```sh
+cargo install --git https://github.com/MiguelCabralOliveira/desk-canvas desk-canvas --locked
+
+desk-canvas status
+desk-canvas wallpaper catalog ./paintings
+desk-canvas wallpaper choose 12 ./paintings
+```
+
+Source code: MIT license.

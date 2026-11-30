@@ -1,0 +1,57 @@
+#!/bin/zsh
+# Read the production admin key from the environment or the configured dotenv file.
+key=${SPRADLEY_API_KEY_PROD:-}
+if [[ -z $key ]]; then
+  config=${DESK_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/desk-canvas}/spradley-env-file
+  env_file=${DESK_SPRADLEY_ENV_FILE:-}
+  if [[ -z $env_file && -r $config ]]; then
+    IFS= read -r env_file < "$config"
+  fi
+  if [[ -n $env_file && -r $env_file ]]; then
+    key=$(/usr/bin/awk '/^SPRADLEY_API_KEY_PROD=/ {sub(/^[^=]*=/, ""); sub(/\r$/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, ""); print; exit}' "$env_file")
+    key=${key#\"}; key=${key%\"}
+    key=${key#\'}; key=${key%\'}
+  fi
+fi
+if [[ -z $key || $key == *$'\n'* || $key == *$'\r'* ]]; then
+  print -r -- '{"error":"no key"}'
+  exit 0
+fi
+# Send the header on stdin so the key is absent from curl's process arguments.
+fetch() {
+  printf 'x-api-key: %s\n' "$key" | /usr/bin/curl -q -sS --max-time 25 --header @- --write-out $'\n%{http_code}' "https://app.spradley.io/api/admin/$1"
+}
+ov=$(fetch 'analytics/overview?kind=all&companies=30&interviews=30&ai=7&costs=30&product=30&health=1' 2>/dev/null)
+case ${ov##*$'\n'} in
+  200) ov=${ov%$'\n'*} ;;
+  401) print -r -- '{"error":"unauthorized"}'; exit 0 ;;
+  403) print -r -- '{"error":"forbidden"}'; exit 0 ;;
+  *) print -r -- '{"error":"api"}'; exit 0 ;;
+esac
+hl=$(fetch 'health?days=7' 2>/dev/null)
+if [[ ${hl##*$'\n'} == 200 ]]; then
+  hl=${hl%$'\n'*}
+else
+  hl=null
+fi
+printf '%s\n%s\n' "$ov" "$hl" | jq -sec '
+  .[0] as $o | .[1] as $h |
+  def m($sec; $id): first($o[$sec].metrics[]? | select(.id == $id)) // {};
+  def countOrValue: if type == "array" then length else . end;
+  {
+    assigned: ($o.interview.funnel | first.value // 0),
+    completed: ($o.interview.funnel | last.value // 0),
+    participation: m("interview"; "participation").value,
+    substantive: m("interview"; "substantive").value,
+    substantiveTarget: m("interview"; "substantive").target.value,
+    companies: (m("company"; "companies_total").value // 0),
+    activeCompanies: (m("company"; "companies_active").value // 0),
+    employees: ($h.kpis.employees // m("company"; "roster").value // 0),
+    aiSuccess: m("ai"; "success").value,
+    latency: m("ai"; "latency").value,
+    costEur: (m("cost"; "known_cost").value as $cost | $o.exchangeRates.EUR as $rate |
+      if $cost == null or $rate == null then null else $cost * $rate end),
+    daily: [$o.interview.trend[]? | {date, started: (.consented // 0), completed: (.completed // 0)}],
+    stalled: ($h.alerts.stalledInterviews | countOrValue),
+    failedAi: ($h.alerts.failedAi24h | countOrValue)
+  }' 2>/dev/null || print -r -- '{"error":"api"}'

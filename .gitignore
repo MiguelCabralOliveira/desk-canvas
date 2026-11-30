@@ -3,3 +3,9 @@
 *.local.json
 *.local.plist
 /artwork/
+/desk/build/
+/desk/config.json
+.env
+.env.*
+__pycache__/
+*.pyc

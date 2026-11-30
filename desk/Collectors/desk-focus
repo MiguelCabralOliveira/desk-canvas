@@ -1,0 +1,13 @@
+#!/bin/zsh
+# 25-minute focus timer. "toggle" starts/stops; no args prints state JSON.
+S=$DESK_STATE_DIR/focus
+D=$DESK_STATE_DIR/focus-$(date +%F)
+if [[ $1 == toggle ]]; then
+  if [[ -f $S ]]; then rm $S; else date +%s > $S; fi; exit 0
+fi
+if [[ -f $S ]]; then
+  left=$(( 1500 - ($(date +%s) - $(cat $S)) ))
+  if (( left <= 0 )); then rm $S; echo $(( $(cat $D 2>/dev/null || echo 0) + 1 )) > $D
+    osascript -e 'display notification "Focus session done" with title "Focus" sound name "Glass"'; left=-1; fi
+fi
+echo "{\"left\":${left:--1},\"done\":$(cat $D 2>/dev/null || echo 0)}"

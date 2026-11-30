@@ -1,0 +1,16 @@
+#!/bin/zsh
+# Claude/Codex usage via CodexBar, plus the live agent CLIs and their folders.
+U=$(codexbar usage --json --provider both 2>/dev/null)
+AG=$(for name in claude codex; do
+  for pid in $(pgrep -x $name); do
+    /bin/ps -o args= -p $pid | grep -q -- '--chrome-native-host' && continue
+    cwd=$(lsof -a -p $pid -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    start=$(/bin/ps -o lstart= -p $pid | xargs -0 -I{} date -j -f "%a %b %e %T %Y" "{}" +%s 2>/dev/null)
+    echo "{\"tool\":\"$name\",\"dir\":\"${cwd:t}\",\"since\":${start:-0}}"
+  done
+done | jq -sc '.')
+echo "${U:-[]}" | jq -c --argjson agents "${AG:-[]}" '
+  (map({key: .provider, value: {
+     five: (.usage.primary.usedPercent // 0), week: (.usage.secondary.usedPercent // 0),
+     fiveReset: .usage.primary.resetsAt, weekReset: .usage.secondary.resetsAt}}) | from_entries)
+  + {agents: $agents}' 2>/dev/null || echo "{\"agents\":${AG:-[]}}"

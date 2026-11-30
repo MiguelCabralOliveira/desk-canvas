@@ -1,12 +1,12 @@
 [workspace]
-members = ["crates/mac-components", "crates/wallpaper-kit", "crates/mac-light"]
+members = ["crates/mac-components", "crates/wallpaper-kit", "crates/desk-canvas"]
 resolver = "2"
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/MiguelCabralOliveira/mac-light"
+repository = "https://github.com/MiguelCabralOliveira/desk-canvas"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -3,7 +3,7 @@
 pub mod collection;
 pub mod store;
 
-use mac_light_components::Result;
+use desk_canvas_components::Result;
 use objc2::{rc::autoreleasepool, runtime::AnyObject, MainThreadMarker};
 use objc2_app_kit::{NSScreen, NSWorkspace};
 use objc2_foundation::{ns_string, NSDictionary, NSNumber, NSString, NSURL};
