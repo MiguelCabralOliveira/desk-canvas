@@ -13,8 +13,7 @@ mac-light wallpaper next                 # Next artwork, then exit
 mac-light wallpaper restore              # Restore the previous wallpaper
 ```
 
-Pass a folder after `catalog`, `choose NUMBER`, or `next` to use another collection.
-Your images stay local. Wallpapers are applied natively through AppKit, with a backup
-of previous image paths. Supports connected screens; individual Spaces use macOS settings.
+To use the 200 paintings bundled in this repo, run `mac-light wallpaper catalog ./paintings`
+from a checkout. Pass `./paintings` after `choose NUMBER` or `next` too.
 
 `mac-light help` lists all commands. Source code: MIT license.
